@@ -8,14 +8,14 @@ export default function Nav() {
 
   return (
     <nav className="fixed top-0 left-0 w-full z-[100] border-b border-white/5 bg-black/40 backdrop-blur-xl">
-      <div className="main-container h-24 flex items-center justify-between">
+      <div className="main-container h-24 flex items-center justify-center md:justify-between">
         {/* Logo */}
-        <Link href="/" className="font-playfair text-xl tracking-tighter text-ink hover:text-accent transition-colors">
+        <Link href="/" className="hidden md:block font-playfair text-xl tracking-tighter text-ink hover:text-accent transition-colors">
           Orosaletheia
         </Link>
 
         {/* Links */}
-        <div className="flex items-center gap-4 md:gap-8">
+        <div className="flex items-center gap-1 md:gap-8">
           {[
             { href: "/", label: "Início" },
             { href: "/blog", label: "Ensaios" },
@@ -26,7 +26,7 @@ export default function Nav() {
               <Link
                 key={href}
                 href={href}
-                className={`font-inter text-[13px] tracking-wide uppercase px-8 py-3 rounded-full transition-all duration-300 ${
+                className={`font-inter text-[12px] md:text-[13px] tracking-wide uppercase px-4 md:px-8 py-2 md:py-3 rounded-full transition-all duration-300 ${
                   isActive 
                     ? "text-accent font-medium bg-accent/5" 
                     : "text-muted hover:text-ink"
