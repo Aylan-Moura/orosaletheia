@@ -24,11 +24,11 @@ export default function BlogContainer({ initialPosts }: BlogContainerProps) {
       threshold: 0.4,
       ignoreLocation: true,
       getFn: (obj, path) => {
-        const value = (obj as any)[path as string];
+        const value = (obj as Record<string, unknown>)[path as string];
         if (typeof value === 'string') {
           return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
         }
-        return value;
+        return value as string | string[];
       }
     });
   }, [initialPosts]);
@@ -46,7 +46,15 @@ export default function BlogContainer({ initialPosts }: BlogContainerProps) {
       // Normalize query to ignore accents
       const normalizedQuery = query.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
       
-      results = fuse.search(normalizedQuery).map((r) => r.item);
+      // Buscar em todos os posts via Fuse, depois interseccionar com filtro de categoria
+      const searchResults = fuse.search(normalizedQuery).map((r) => r.item);
+      
+      if (selectedCategory) {
+        const filteredSlugs = new Set(results.map(r => r.slug));
+        results = searchResults.filter(r => filteredSlugs.has(r.slug));
+      } else {
+        results = searchResults;
+      }
     }
 
     return results;

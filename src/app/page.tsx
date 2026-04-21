@@ -33,7 +33,7 @@ export default function Home() {
             </h1>
             <div className="fade-up-delay flex flex-col gap-8 md:gap-12 border-l-2 border-accent pl-6 md:pl-8">
               <p className="text-2xl md:text-5xl font-playfair italic text-ink/90 leading-tight max-w-3xl">
-                "Crescendo em conhecimento e fé <br className="hidden md:block" /> através das Escrituras"
+                &quot;Crescendo em conhecimento e fé <br className="hidden md:block" /> através das Escrituras&quot;
               </p>
               <p className="text-muted text-base md:text-xl leading-relaxed font-inter max-w-xl">
                 Nascido de um desejo profundo de expor fielmente a Palavra. 

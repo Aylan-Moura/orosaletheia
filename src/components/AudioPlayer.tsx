@@ -9,12 +9,11 @@ interface AudioPlayerProps {
 export default function AudioPlayer({ text }: AudioPlayerProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [isSupported, setIsSupported] = useState(true);
+  const isSupported = typeof window !== "undefined" && !!window.speechSynthesis;
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
 
   useEffect(() => {
-    if (!window.speechSynthesis) {
-      setIsSupported(false);
+    if (!isSupported) {
       return;
     }
 
@@ -42,6 +41,8 @@ export default function AudioPlayer({ text }: AudioPlayerProps) {
 
     return () => {
       window.speechSynthesis.cancel();
+      setIsPlaying(false);
+      setProgress(0);
     };
   }, [text]);
 

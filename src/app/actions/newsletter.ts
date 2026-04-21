@@ -1,14 +1,41 @@
 "use server";
 
 import { Resend } from "resend";
+import { headers } from "next/headers";
+import { escapeHtml, isValidEmail } from "@/lib/sanitize";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 export async function subscribeNewsletter(formData: FormData) {
-  const email = formData.get("email") as string;
+  // Rate limiting por IP
+  const headerList = await headers();
+  const ip = headerList.get("x-real-ip") ?? headerList.get("x-forwarded-for") ?? "unknown";
+  const { allowed } = checkRateLimit(`newsletter:${ip}`, 3, 60_000);
 
-  if (!email) {
+  if (!allowed) {
+    return { error: "Muitas tentativas. Aguarde um minuto e tente novamente." };
+  }
+
+  // Validação de tipo
+  const email = formData.get("email");
+
+  if (typeof email !== "string") {
+    return { error: "Dados inválidos." };
+  }
+
+  const trimmedEmail = email.trim();
+
+  if (!trimmedEmail) {
     return { error: "O e-mail é obrigatório." };
+  }
+
+  if (trimmedEmail.length > 254) {
+    return { error: "E-mail muito longo." };
+  }
+
+  if (!isValidEmail(trimmedEmail)) {
+    return { error: "Formato de e-mail inválido." };
   }
 
   try {
@@ -22,12 +49,12 @@ export async function subscribeNewsletter(formData: FormData) {
       await resend.emails.send({
         from: "Orosaletheia <onboarding@resend.dev>",
         to: [process.env.CONTACT_EMAIL || "orosaletheia@gmail.com"],
-        subject: `Nova Inscrição Newsletter: ${email}`,
-        html: `<p>O e-mail <strong>${email}</strong> se inscreveu na newsletter.</p>`,
+        subject: `Nova Inscrição Newsletter: ${escapeHtml(trimmedEmail)}`,
+        html: `<p>O e-mail <strong>${escapeHtml(trimmedEmail)}</strong> se inscreveu na newsletter.</p>`,
       });
     } else {
       const { error } = await resend.contacts.create({
-        email: email,
+        email: trimmedEmail,
         audienceId: audienceId,
       });
 

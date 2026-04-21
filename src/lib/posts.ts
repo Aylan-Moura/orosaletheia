@@ -33,15 +33,31 @@ export const getAllPosts = cache((): PostMeta[] => {
 });
 
 export const getPostBySlug = cache((slug: string): Post => {
+  // Validar slug: apenas alfanuméricos e hífens (previne path traversal)
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    throw new Error(`Invalid slug format: ${slug}`);
+  }
+
   const fullPath = path.join(POSTS_DIR, `${slug}.mdx`);
+
+  // Double-check: path resolvido deve estar dentro de POSTS_DIR
+  const resolved = path.resolve(fullPath);
+  if (!resolved.startsWith(path.resolve(POSTS_DIR) + path.sep)) {
+    throw new Error("Path traversal attempt detected");
+  }
+
+  if (!fs.existsSync(fullPath)) {
+    throw new Error(`Post not found: ${slug}`);
+  }
+
   const raw = fs.readFileSync(fullPath, "utf-8");
   const { data, content } = matter(raw);
   const { text: readTime } = readingTime(content);
 
   return {
     slug,
-    title: data.title,
-    date: data.date,
+    title: data.title ?? "Sem título",
+    date: data.date ?? new Date().toISOString(),
     excerpt: data.excerpt ?? "",
     readingTime: readTime,
     coverImage: data.coverImage ?? null,

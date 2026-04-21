@@ -4,7 +4,7 @@ export type PostMeta = {
   date: string;
   excerpt: string;
   readingTime: string;
-  coverImage?: string;
+  coverImage: string | null;
   categories: string[];
 };
 

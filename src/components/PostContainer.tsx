@@ -1,38 +1,38 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { MDXRemote } from "next-mdx-remote";
-import { formatDate } from "@/lib/utils";
+import { useState, useEffect, useCallback } from "react";
+import type { Post } from "@/lib/types";
 import Link from "next/link";
 import Comments from "./Comments";
 import AudioPlayer from "./AudioPlayer";
 
-interface PostContainerProps {
-  post: any;
-  children: React.ReactNode;
-}
-
-export default function PostContainer({ post, children }: PostContainerProps) {
-  const [isImmersive, setIsImmersive] = useState(false);
+function useScrollProgress() {
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
     const handleScroll = () => {
       const winScroll = document.documentElement.scrollTop;
       const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-      const scrolled = (winScroll / height) * 100;
+      const scrolled = height > 0 ? (winScroll / height) * 100 : 0;
       setProgress(scrolled);
     };
 
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     
     // Trigger RefTagger for dynamic content
-    if (typeof (window as any).refTagger !== "undefined" && (window as any).refTagger.tag) {
-      (window as any).refTagger.tag();
+    const w = window as unknown as { refTagger?: { tag: () => void } };
+    if (typeof w.refTagger !== "undefined" && w.refTagger.tag) {
+      w.refTagger.tag();
     }
 
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  return progress;
+}
+
+function useImmersiveMode() {
+  const [isImmersive, setIsImmersive] = useState(false);
 
   useEffect(() => {
     if (isImmersive) {
@@ -42,6 +42,20 @@ export default function PostContainer({ post, children }: PostContainerProps) {
     }
     return () => document.body.classList.remove("immersive-active");
   }, [isImmersive]);
+
+  const toggle = useCallback(() => setIsImmersive((v) => !v), []);
+
+  return { isImmersive, toggle };
+}
+
+interface PostContainerProps {
+  post: Post;
+  children: React.ReactNode;
+}
+
+export default function PostContainer({ post, children }: PostContainerProps) {
+  const progress = useScrollProgress();
+  const { isImmersive, toggle } = useImmersiveMode();
 
   return (
     <div className={`transition-all duration-700 ${isImmersive ? "max-w-3xl mx-auto" : ""}`}>
@@ -56,7 +70,7 @@ export default function PostContainer({ post, children }: PostContainerProps) {
       {/* Floating Controls */}
       <div className="fixed bottom-12 right-12 z-50 flex flex-col gap-4">
         <button
-          onClick={() => setIsImmersive(!isImmersive)}
+          onClick={toggle}
           className={`w-14 h-14 rounded-full flex items-center justify-center backdrop-blur-xl border border-white/10 shadow-2xl transition-all duration-500 hover:scale-110 active:scale-95 ${
             isImmersive ? "bg-accent text-white" : "bg-white/5 text-ink"
           }`}

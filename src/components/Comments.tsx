@@ -3,6 +3,8 @@
 import { useState, useEffect } from "react";
 import { formatDate } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
+import { escapeHtml } from "@/lib/sanitize";
+import { addComment } from "@/app/actions/comments";
 
 type Comment = {
   id: string;
@@ -30,7 +32,7 @@ export default function Comments({ postSlug }: { postSlug: string }) {
       if (!error && data) {
         setIsSupabaseAvailable(true);
         setComments(
-          data.map((c: any) => ({
+          data.map((c: { id: string; author: string; content: string; created_at: string }) => ({
             id: c.id,
             author: c.author,
             content: c.content,
@@ -54,44 +56,44 @@ export default function Comments({ postSlug }: { postSlug: string }) {
   }, [postSlug]);
 
   // Handle comment submission
-  const handleComment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim() || !content.trim()) return;
+  const handleCommentAction = async (formData: FormData) => {
+    const rawName = formData.get("name") as string;
+    const rawContent = formData.get("content") as string;
+    
+    if (!rawName?.trim() || !rawContent?.trim()) return;
 
     setIsSubmitting(true);
     
-    const newCommentData = {
-      post_slug: postSlug,
-      author: name,
-      content: content,
-    };
+    // As chamadas para local storage foram mitigadas via optimismo se erro.
+    const result = await addComment(formData);
 
-    const { data, error } = await supabase
-      .from("comments")
-      .insert([newCommentData])
-      .select();
-
-    if (!error && data) {
+    if (result.success && result.comment) {
       const createdComment: Comment = {
-        id: data[0].id,
-        author: data[0].author,
-        content: data[0].content,
-        createdAt: data[0].created_at,
+        id: result.comment.id,
+        author: result.comment.author,
+        content: result.comment.content,
+        createdAt: result.comment.createdAt,
       };
       setComments([createdComment, ...comments]);
     } else {
-      // Fallback to localStorage if Supabase fails
+      // Error in Server Action
+      if (result.error) console.error(result.error);
+      
+      // Fallback to localStorage if Supabase server action fails
+      const cleanName = escapeHtml(rawName.trim());
+      const cleanContent = escapeHtml(rawContent.trim());
+      
       const localComment: Comment = {
         id: Math.random().toString(36).substring(2, 11),
-        author: name,
-        content: content,
+        author: cleanName,
+        content: cleanContent,
         createdAt: new Date().toISOString(),
       };
-      const updatedComments = [localComment, ...comments];
+      
+      const MAX_LOCAL_COMMENTS = 50;
+      const updatedComments = [localComment, ...comments].slice(0, MAX_LOCAL_COMMENTS);
       setComments(updatedComments);
       localStorage.setItem(`comments-${postSlug}`, JSON.stringify(updatedComments));
-      
-      if (error) console.error("Supabase Error:", error);
     }
 
     setContent("");
@@ -114,12 +116,14 @@ export default function Comments({ postSlug }: { postSlug: string }) {
         </div>
       </div>
 
-      <form onSubmit={handleComment} className="flex flex-col gap-14 bg-card/10 p-14 md:p-20 rounded-[2.5rem] border border-white/[0.03] shadow-2xl">
+      <form action={handleCommentAction} className="flex flex-col gap-14 bg-card/10 p-14 md:p-20 rounded-[2.5rem] border border-white/[0.03] shadow-2xl">
+        <input type="hidden" name="postSlug" value={postSlug} />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           <div className="flex flex-col gap-5">
             <label className="text-[10px] uppercase tracking-widest text-hint font-bold ml-1">Seu Nome</label>
             <input
               type="text"
+              name="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Como gostaria de ser chamado?"
@@ -131,6 +135,7 @@ export default function Comments({ postSlug }: { postSlug: string }) {
         <div className="flex flex-col gap-5">
           <label className="text-[10px] uppercase tracking-widest text-hint font-bold ml-1">Sua Reflexão</label>
           <textarea
+            name="content"
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder="Compartilhe seus pensamentos sobre este ensaio..."
